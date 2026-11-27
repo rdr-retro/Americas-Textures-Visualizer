@@ -832,6 +832,21 @@ def decode_uncompressed(data: bytes, width: int, height: int, fmt: int) -> Image
     raise ValueError(f"DXGI {fmt} sin decodificador directo")
 
 
+@lru_cache(maxsize=1)
+def bc5_z_table() -> list[list[int]]:
+    """Z reconstruida para BC5, igual que la referencia pública."""
+    table: list[list[int]] = []
+    for r in range(256):
+        x = r * (2.0 / 255.0) - 1.0
+        row: list[int] = []
+        for g in range(256):
+            y = g * (2.0 / 255.0) - 1.0
+            z = math.sqrt(max(0.0, 1.0 - x * x - y * y))
+            row.append(min(255, int(z * 127.5 + 127.5 + 0.5)))
+        table.append(row)
+    return table
+
+
 def decode_texture(store: Store, info: TextureInfo) -> tuple[Image.Image, int]:
     data, level, place, _source = select_texture_data(store, info)
     es = info.element_size
@@ -849,7 +864,15 @@ def decode_texture(store: Store, info: TextureInfo) -> tuple[Image.Image, int]:
         dxgi = PILLOW_DXGI.get(info.fmt, info.fmt)
         image = Image.open(io.BytesIO(make_dds(width, height, dxgi, linear[:expected])))
         image.load()
-    return image.convert("RGBA"), level
+    image = image.convert("RGBA")
+    if info.fmt in (82, 83, 84):
+        # Pillow deja B=0 en BC5; la referencia reconstruye Z desde R/G.
+        table = bc5_z_table()
+        raw = bytearray(image.tobytes())
+        for i in range(0, len(raw), 4):
+            raw[i + 2] = table[raw[i]][raw[i + 1]]
+        image = Image.frombytes("RGBA", image.size, bytes(raw))
+    return image, level
 
 
 class ViewerApp:
