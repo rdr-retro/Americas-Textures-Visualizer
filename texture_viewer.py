@@ -1001,8 +1001,14 @@ class ViewerApp:
             return
         w = max(1, int(self.base_image.width * self.zoom))
         h = max(1, int(self.base_image.height * self.zoom))
+        # Al ampliar texturas pequeñas, LANCZOS interpola alfa y color y
+        # inventa tonos que no están en el original (halos en máscaras 0/239).
+        # Vecino más cercano conserva los píxeles exactos; para reducir se
+        # mantiene LANCZOS.
+        resample = (Image.Resampling.NEAREST if self.zoom > 1.0
+                    else Image.Resampling.LANCZOS)
         img = self.base_image if self.zoom == 1.0 else self.base_image.resize(
-            (w, h), Image.Resampling.LANCZOS)
+            (w, h), resample)
         self.photo = ImageTk.PhotoImage(img)
         self.canvas.create_image(0, 0, anchor=tk.NW, image=self.photo)
         self.canvas.configure(scrollregion=(0, 0, w, h))
