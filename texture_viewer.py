@@ -644,7 +644,9 @@ def infer_mip_count(textures: list[TextureInfo], index: int,
             if coverage:
                 fits = [m for m in range(1, full + 1)
                         if (lay := mip_chain(info, m)) and lay[1] == coverage]
-                if len(fits) == 1:
+                # Varios recuentos pueden dar el mismo tamaño cuando los
+                # últimos mips ya son 1x1: el primero es el que empieza la cola.
+                if fits:
                     return fits[0]
         return declared
     gap = next_start - virtual_start(info)
@@ -652,8 +654,10 @@ def infer_mip_count(textures: list[TextureInfo], index: int,
         return declared
     fits = [m for m in range(1, full + 1)
             if (lay := mip_chain(info, m)) and lay[1] == gap]
-    # Solo se corrige si exactamente un recuento explica el hueco.
-    return fits[0] if len(fits) == 1 else declared
+    # Añadir mips por debajo de 1x1 no cambia el tamaño: varios recuentos
+    # explican el mismo hueco, pero el menor es el que coloca la cola y los
+    # mips grandes en su sitio.
+    return fits[0] if fits else declared
 
 
 def chunk_payload(store: Store, chunk: Chunk) -> Optional[bytes]:
