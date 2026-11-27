@@ -827,7 +827,8 @@ def decode_uncompressed(data: bytes, width: int, height: int, fmt: int) -> Image
         raw = bytearray(count * 4)
         for i in range(count):
             a = data[i]
-            raw[i * 4:i * 4 + 4] = bytes((a, a, a, 255))
+            # A8_UNORM: el byte es alpha; RGB debe quedar opaco en blanco.
+            raw[i * 4:i * 4 + 4] = bytes((255, 255, 255, a))
         return Image.frombytes("RGBA", (width, height), bytes(raw))
     raise ValueError(f"DXGI {fmt} sin decodificador directo")
 
